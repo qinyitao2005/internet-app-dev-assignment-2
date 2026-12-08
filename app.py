@@ -4,7 +4,13 @@ from secrets import token_hex
 from flask import Flask, flash, redirect, render_template, request, url_for
 from attendance_risk_query import PASS_RATES, find_at_risk_students
 from class_roster import list_students
+from course_attendance_query import count_attendance_by_course_and_week, summarize_course_attendance
 from course_query import list_courses
+from student_attendance_query import (
+    list_attendance_by_course,
+    list_students_by_number,
+    match_student_names,
+)
 
 app = Flask(__name__)
 app.secret_key = token_hex(32)
@@ -112,12 +118,76 @@ def attendance_risk_query():
 
 @app.route("/student-attendance")
 def student_attendance_query():
-    return render_template("student_attendance_query.html")
+    records = attendance_records.copy()
+    students = list_students_by_number(records)
+    search_mode = "number" if request.args.get("mode") == "number" else "name"
+    name_query = request.args.get("studentName", "").strip()
+    student_number = request.args.get("studentNumber", "").strip() or None
+
+    matched_numbers = []
+    if search_mode == "number":
+        name_query = ""
+    elif student_number is None and name_query:
+        matched_numbers = match_student_names(students, name_query)
+        if len(matched_numbers) == 1:
+            student_number = matched_numbers.pop()
+
+    student_name = students.get(student_number)
+    attendance_by_course = {}
+    if student_name is not None:
+        if search_mode == "name":
+            name_query = student_name
+        attendance_by_course = list_attendance_by_course(records, student_number)
+
+    return render_template(
+        "student_attendance_query.html",
+        students=students,
+        search_mode=search_mode,
+        name_query=name_query,
+        matched_numbers=matched_numbers,
+        student_number=student_number,
+        student_name=student_name,
+        attendance_by_course=attendance_by_course,
+        no_match=student_name is None and not matched_numbers and bool(name_query or student_number),
+    )
 
 
 @app.route("/course-attendance")
 def course_attendance_query():
-    return render_template("course_attendance_query.html")
+    records = attendance_records.copy()
+    attendance_by_course = count_attendance_by_course_and_week(records)
+    weeks_by_course = {
+        course_name: sorted(attendance_by_course.get(course_name, {}))
+        for course_name in list_courses(records)
+    }
+    selected_course = request.args.get("className", "")
+    mode = request.args.get("mode", "all")
+    selected_week = request.args.get("weekNumber", type=int)
+    course_weeks = attendance_by_course.get(selected_course, {})
+
+    summary = None
+    error = ""
+    if selected_course:
+        if selected_course not in weeks_by_course:
+            error = "请选择已导入的课程。"
+        elif mode not in ("single", "all"):
+            error = "请选择单周分析或全周分析。"
+        elif mode == "single" and selected_week not in course_weeks:
+            error = "请选择该课程已有考勤记录的周次。"
+        else:
+            summary = summarize_course_attendance(
+                course_weeks, selected_week if mode == "single" else None
+            )
+
+    return render_template(
+        "course_attendance_query.html",
+        weeks_by_course=weeks_by_course,
+        selected_course=selected_course,
+        mode=mode,
+        selected_week=selected_week,
+        summary=summary,
+        error=error,
+    )
 
 
 @app.route("/export/attendance-grades")

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>查单个课程出勤情况</title>
+</head>
+<body>
+    <h1>查单个课程出勤情况</h1>
+
+    {% if weeks_by_course %}
+    <form action="{{ url_for('course_attendance_query') }}" method="get">
+        <label for="course-name">课程</label>
+        <select id="course-name" name="className" required>
+            <option value="" disabled{% if selected_course not in weeks_by_course %} selected{% endif %}>请选择课程</option>
+            {% for course_name in weeks_by_course %}
+            <option value="{{ course_name }}"{% if course_name == selected_course %} selected{% endif %}>{{ course_name }}</option>
+            {% endfor %}
+        </select>
+
+        <fieldset>
+            <legend>分析范围</legend>
+            <label><input type="radio" name="mode" value="single" required{% if mode == "single" %} checked{% endif %}> 单周分析</label>
+            <label><input type="radio" name="mode" value="all" required{% if mode == "all" %} checked{% endif %}> 全周分析</label>
+        </fieldset>
+
+        {% set course_weeks = weeks_by_course.get(selected_course, []) %}
+        <div id="week-field"{% if mode != "single" %} hidden{% endif %}>
+            <label for="week-number">周次</label>
+            <select id="week-number" name="weekNumber" required{% if mode != "single" or not course_weeks %} disabled{% endif %}>
+                <option value="" disabled{% if selected_week not in course_weeks %} selected{% endif %}>请选择周次</option>
+                {% for week in course_weeks %}
+                <option value="{{ week }}"{% if week == selected_week %} selected{% endif %}>第 {{ week }} 周</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit">查看结果</button>
+    </form>
+
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if summary is not none %}
+    {% macro format_rate(rate) -%}
+        {{ "%.1f%%"|format(rate * 100) if rate is not none else "无有效考勤" }}
+    {%- endmacro %}
+    <h2>{{ selected_course }}{% if mode == "single" %} 第 {{ selected_week }} 周{% else %} 全周汇总{% endif %}</h2>
+    <p>共 {{ summary.total }} 条记录。</p>
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">指标</th>
+                <th scope="col">比例</th>
+                <th scope="col">人次</th>
+                <th scope="col">计算方式</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <th scope="row">出勤率</th>
+                <td>{{ format_rate(summary.attendance_rate) }}</td>
+                <td>{{ summary.present }}</td>
+                <td>签到 ÷（签到＋缺勤）</td>
+            </tr>
+            <tr>
+                <th scope="row">请假率</th>
+                <td>{{ format_rate(summary.leave_rate) }}</td>
+                <td>{{ summary.leave }}</td>
+                <td>请假 ÷ 全部考勤记录</td>
+            </tr>
+            <tr>
+                <th scope="row">缺勤率</th>
+                <td>{{ format_rate(summary.absence_rate) }}</td>
+                <td>{{ summary.absent }}</td>
+                <td>缺勤 ÷（签到＋缺勤）</td>
+            </tr>
+        </tbody>
+    </table>
+    {% endif %}
+
+    <script id="course-weeks" type="application/json">{{ weeks_by_course|tojson }}</script>
+    <script>
+        const weeksByCourse = JSON.parse(document.getElementById("course-weeks").textContent);
+        const courseInput = document.getElementById("course-name");
+        const weekField = document.getElementById("week-field");
+        const weekInput = document.getElementById("week-number");
+        const modes = document.querySelectorAll('input[name="mode"]');
+
+        function updateWeekOptions() {
+            const singleWeek = document.querySelector('input[name="mode"][value="single"]').checked;
+            const availableWeeks = weeksByCourse[courseInput.value] || [];
+            const selectedWeek = Number(weekInput.value);
+            const placeholder = new Option("请选择周次", "");
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            weekInput.replaceChildren(placeholder);
+
+            for (const week of availableWeeks) {
+                weekInput.add(new Option("第 " + week + " 周", week));
+            }
+            if (availableWeeks.includes(selectedWeek)) {
+                weekInput.value = selectedWeek;
+            }
+
+            weekField.hidden = !singleWeek;
+            weekInput.disabled = !singleWeek || availableWeeks.length === 0;
+        }
+
+        courseInput.addEventListener("change", () => {
+            weekInput.value = "";
+            updateWeekOptions();
+        });
+        for (const modeInput of modes) {
+            modeInput.addEventListener("change", updateWeekOptions);
+        }
+    </script>
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>

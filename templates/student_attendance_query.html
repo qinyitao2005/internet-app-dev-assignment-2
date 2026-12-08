@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>查单个同学出勤情况</title>
+</head>
+<body>
+    <h1>查单个同学出勤情况</h1>
+
+    {% if students %}
+    {% set by_number = search_mode == "number" %}
+    <form action="{{ url_for('student_attendance_query') }}" method="get">
+        <fieldset>
+            <legend>查询方式</legend>
+            <label><input type="radio" name="mode" value="number"{% if by_number %} checked{% endif %}> 按学号</label>
+            <label><input type="radio" name="mode" value="name"{% if not by_number %} checked{% endif %}> 按姓名</label>
+        </fieldset>
+        <div id="student-number-field"{% if not by_number %} hidden{% endif %}>
+            <label for="student-number">学号</label>
+            <input id="student-number" name="studentNumber" type="text" inputmode="numeric"
+                   value="{{ student_number if by_number and student_number else '' }}" placeholder="例如 001"
+                   autocomplete="off" aria-describedby="student-number-hint" required{% if not by_number %} disabled{% endif %}>
+            <small id="student-number-hint">学号示例为 0XX，如 001。请保留开头的 0。</small>
+        </div>
+        <div id="student-name-field"{% if by_number %} hidden{% endif %}>
+            <label for="student-name">学生姓名</label>
+            <input id="student-name" name="studentName" type="search" value="{{ name_query }}"
+                   autocomplete="off" required{% if by_number %} disabled{% endif %}>
+        </div>
+        <button type="submit">查询</button>
+        <ul id="student-candidates" aria-label="候选学生"{% if not matched_numbers %} hidden{% endif %}>
+            {% for number, name in students.items() %}
+            <li data-student-name="{{ name }}"{% if number not in matched_numbers %} hidden{% endif %}>
+                <button type="submit" name="studentNumber" value="{{ number }}">{{ name }}（{{ number }}）</button>
+            </li>
+            {% endfor %}
+        </ul>
+        <p id="student-search-message" role="status"{% if not no_match %} hidden{% endif %}>没有找到匹配的学生。</p>
+    </form>
+
+    {% if attendance_by_course %}
+    <h2>{{ student_name }}（{{ student_number }}）</h2>
+    {% for course_name, course_records in attendance_by_course.items() %}
+    <section>
+        <h3>{{ course_name }}</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">周次</th>
+                    <th scope="col">考勤状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in course_records %}
+                <tr>
+                    <td>第 {{ record.weekNumber }} 周</td>
+                    <td>{{ record.status }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endfor %}
+    {% endif %}
+
+    <script>
+        const studentInput = document.getElementById("student-name");
+        const numberInput = document.getElementById("student-number");
+        const nameField = document.getElementById("student-name-field");
+        const numberField = document.getElementById("student-number-field");
+        const numberMode = document.querySelector('input[name="mode"][value="number"]');
+        const studentCandidates = document.getElementById("student-candidates");
+        const candidateItems = studentCandidates.querySelectorAll("li");
+        const searchMessage = document.getElementById("student-search-message");
+
+        function updateStudentCandidates() {
+            const prefix = studentInput.value.trim();
+            let hasMatches = false;
+
+            for (const item of candidateItems) {
+                const matches = prefix !== "" && item.dataset.studentName.startsWith(prefix);
+                item.hidden = !matches;
+                if (matches) {
+                    hasMatches = true;
+                }
+            }
+
+            studentCandidates.hidden = !hasMatches;
+            searchMessage.hidden = prefix === "" || hasMatches;
+        }
+
+        studentInput.addEventListener("input", (event) => {
+            if (!event.isComposing) {
+                updateStudentCandidates();
+            }
+        });
+        studentInput.addEventListener("compositionend", updateStudentCandidates);
+
+        function updateSearchMode() {
+            const byNumber = numberMode.checked;
+            nameField.hidden = byNumber;
+            studentInput.disabled = byNumber;
+            numberField.hidden = !byNumber;
+            numberInput.disabled = !byNumber;
+
+            if (byNumber) {
+                studentCandidates.hidden = true;
+                searchMessage.hidden = true;
+            } else {
+                updateStudentCandidates();
+            }
+        }
+
+        for (const modeInput of document.querySelectorAll('input[name="mode"]')) {
+            modeInput.addEventListener("change", updateSearchMode);
+        }
+    </script>
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>

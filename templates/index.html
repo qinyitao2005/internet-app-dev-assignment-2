@@ -14,14 +14,13 @@
     </style>
 </head>
 <body>
-    <h1>课程考勤分析系统</h1>
+    <h1>老师您好！</h1>
+    <h1>欢迎来到 ~~课程考勤分析系统~~ </h1>
     <form action="/import-attendance" method="post" enctype="multipart/form-data">
         <label for="attendance-file">选择考勤 CSV</label>
         <input id="attendance-file" name="attendance_file" type="file" accept=".csv" required>
         <button type="submit">导入</button>
     </form>
-
-    //留位置，识别老师名字
 
     {% if record_count %}
     <section aria-labelledby="attendance-tools">
