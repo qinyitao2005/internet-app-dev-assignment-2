@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>考勤风险名单</title>
+</head>
+<body>
+    <h1>考勤风险名单</h1>
+
+    {% if course_names %}
+    <form action="{{ url_for('attendance_risk_query') }}" method="get">
+        <fieldset>
+            <legend>选择出勤及格线</legend>
+            {% for rate in pass_rates %}
+            <label>
+                <input type="radio" name="passRate" value="{{ rate }}" required{% if rate == pass_rate %} checked{% endif %}>
+                {{ rate }}%
+            </label>
+            {% endfor %}
+        </fieldset>
+
+        <fieldset>
+            <legend>选择班级</legend>
+            <label for="new-class">班级</label>
+            <select id="new-class" name="newClass"{% if not available_courses %} disabled{% endif %}>
+                <option value="" disabled selected>请选择班级</option>
+                {% for course_name in available_courses %}
+                <option value="{{ course_name }}">{{ course_name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="action" value="add"{% if not available_courses %} disabled{% endif %}>添加班级</button>
+
+            {% if selected_courses %}
+            <p>已添加的班级</p>
+            <ul>
+                {% for course_name in selected_courses %}
+                <li>
+                    <input type="hidden" name="className" value="{{ course_name }}">
+                    {{ course_name }}
+                    <button type="submit" name="removeClass" value="{{ course_name }}" aria-label="移除{{ course_name }}">移除</button>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </fieldset>
+        <button type="submit" name="action" value="query">查看风险名单</button>
+    </form>
+
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if risk_by_course is not none %}
+    <h2>出勤率低于 {{ pass_rate }}% 的学生</h2>
+    {% for course_name, students in risk_by_course.items() %}
+    <section>
+        <h3>{{ course_name }}</h3>
+        {% if students %}
+        <p>共 {{ students|length }} 名学生。</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">学号</th>
+                    <th scope="col">姓名</th>
+                    <th scope="col">签到</th>
+                    <th scope="col">缺勤</th>
+                    <th scope="col">请假</th>
+                    <th scope="col">出勤率</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td>{{ student.student_number }}</td>
+                    <td>{{ student.student_name }}</td>
+                    <td>{{ student.present }}</td>
+                    <td>{{ student.absent }}</td>
+                    <td>{{ student.leave }}</td>
+                    <td>{{ "%.1f"|format(student.attendance_rate * 100) }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>该课程没有低于及格线的学生。</p>
+        {% endif %}
+    </section>
+    {% endfor %}
+    {% endif %}
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>

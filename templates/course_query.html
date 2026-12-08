@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>您的教学课程</title>
+</head>
+<body>
+    <h1>您的教学课程</h1>
+
+    <ul>
+        {% for course_name in course_names %}
+            <li>{{ course_name }}</li>
+        {% endfor %}
+    </ul>
+
+    <a href="/">返回首页</a>
+</body>
+</html>

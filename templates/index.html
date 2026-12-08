@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>课程考勤分析系统</title>
+    <style>
+        #attendance-file:invalid {
+            color: transparent;
+        }
+
+        #attendance-file:invalid::file-selector-button {
+            color: ButtonText;
+        }
+    </style>
+</head>
+<body>
+    <h1>课程考勤分析系统</h1>
+    <form action="/import-attendance" method="post" enctype="multipart/form-data">
+        <label for="attendance-file">选择考勤 CSV</label>
+        <input id="attendance-file" name="attendance_file" type="file" accept=".csv" required>
+        <button type="submit">导入</button>
+    </form>
+
+    //留位置，识别老师名字
+
+    {% if record_count %}
+    <section aria-labelledby="attendance-tools">
+        <h1 id="attendance-tools">考勤功能</h1>
+        <p>当前已导入 {{ record_count }} 条考勤记录。</p>
+        <h2>查询类功能</h2>
+        <form action="{{ url_for('courses') }}" method="get" style="display: inline;">
+            <button type="submit">您的教学课程</button>
+        </form>
+        <form action="{{ url_for('class_roster') }}" method="get" style="display: inline;">
+            <button type="submit">班级学生名单</button>
+        </form>
+        <form action="{{ url_for('attendance_risk_query') }}" method="get" style="display: inline;">
+            <button type="submit">考勤风险名单</button>
+        </form>
+        <form action="{{ url_for('student_attendance_query') }}" method="get" style="display: inline;">
+            <button type="submit">查单个同学出勤情况</button>
+        </form>
+        <form action="{{ url_for('course_attendance_query') }}" method="get" style="display: inline;">
+            <button type="submit">查单个课程出勤情况</button>
+        </form>
+        <h2>导出类功能</h2>
+        <form action="{{ url_for('attendance_grade_export') }}" method="get" style="display: inline;">
+            <button type="submit">导出考勤成绩表</button>
+        </form>
+        <form action="{{ url_for('attendance_risk_export') }}" method="get" style="display: inline;">
+            <button type="submit">导出风险考勤学生</button>
+        </form>
+        <h2>分析类功能</h2>
+
+
+        <p>查询和统计功能待实现。</p>
+    </section>
+    {% endif %}
+
+    {% set import_messages = get_flashed_messages() %}
+    {% if import_messages %}
+    <dialog id="import-result" aria-label="导入结果">
+        {% for message in import_messages %}
+        <p>{{ message }}</p>
+        {% endfor %}
+        <form method="dialog">
+            <button type="submit" autofocus>确定</button>
+        </form>
+    </dialog>
+    <script>
+        document.getElementById("import-result").showModal();
+    </script>
+    {% endif %}
+</body>
+</html>

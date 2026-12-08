@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>班级学生名单</title>
+</head>
+<body>
+    <h1>班级学生名单</h1>
+
+    {% if course_names %}
+    <form action="{{ url_for('class_roster') }}" method="get">
+        <label for="class-name">选择班级</label>
+        <select id="class-name" name="className" required>
+            <option value="" disabled{% if selected_class not in course_names %} selected{% endif %}>请选择班级</option>
+            {% for course_name in course_names %}
+                <option value="{{ course_name }}"{% if course_name == selected_class %} selected{% endif %}>{{ course_name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">查看名单</button>
+    </form>
+
+    {% if students %}
+    <h2>{{ selected_class }}</h2>
+    <p>共 {{ students|length }} 名学生。</p>
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">学号</th>
+                <th scope="col">姓名</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for student_number, student_name in students %}
+            <tr>
+                <td>{{ student_number }}</td>
+                <td>{{ student_name }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% elif selected_class %}
+    <p>没有找到该班级的学生，请重新选择班级。</p>
+    {% endif %}
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>
