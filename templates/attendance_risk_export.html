@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>导出考勤警告表</title>
+</head>
+<body>
+    <h1>导出考勤警告表</h1>
+    <p>选择班级后，可下载该班所有学生的出勤率和考勤提醒。</p>
+    <p>出勤率低于 60% 为重点提醒，60% 至低于 80% 为出勤提醒，80% 及以上为正常。</p>
+
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if class_names %}
+    <form action="{{ url_for('attendance_risk_export') }}" method="post">
+        <label for="class-name">班级</label>
+        <select id="class-name" name="className" required>
+            <option value="" disabled selected>请选择班级</option>
+            {% for class_name in class_names %}
+            <option value="{{ class_name }}">{{ class_name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">导出考勤警告 Excel</button>
+    </form>
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>

@@ -1,7 +1,11 @@
 import csv
+from decimal import Decimal, InvalidOperation
 from io import TextIOWrapper
+from math import isfinite
 from secrets import token_hex
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, send_file, url_for
+from attendance_grade_export import build_grade_workbook
+from attendance_risk_export import build_risk_workbook
 from attendance_risk_query import PASS_RATES, find_at_risk_students
 from class_roster import list_students
 from course_attendance_query import count_attendance_by_course_and_week, summarize_course_attendance
@@ -190,11 +194,71 @@ def course_attendance_query():
     )
 
 
-@app.route("/export/attendance-grades")
+def parse_grade_number(value):
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        return None
+
+    if not number.is_finite():
+        return None
+    browser_number = float(number)
+    if not isfinite(browser_number) or (number != 0 and browser_number == 0):
+        return None
+    return number
+
+
+@app.route("/export/attendance-grades", methods=["GET", "POST"])
 def attendance_grade_export():
-    return render_template("attendance_grade_export.html")
+    records = attendance_records.copy()
+    course_names = list_courses(records)
+    selected_course = request.form.get("className", "")
+    full_score_input = request.form.get("fullScore", "")
+    leave_percent_input = request.form.get("leavePercent", "50")
+    error = ""
+
+    if request.method == "POST":
+        full_score = parse_grade_number(full_score_input)
+        leave_percent = parse_grade_number(leave_percent_input)
+        if selected_course not in course_names:
+            error = "请选择已导入的课程。"
+        elif full_score is None or full_score <= 0:
+            error = "考勤满分必须大于 0。"
+        elif leave_percent is None or not 0 <= leave_percent <= 100:
+            error = "请假得分比例必须在 0 到 100 之间。"
+        else:
+            try:
+                workbook = build_grade_workbook(records, selected_course, full_score, leave_percent)
+            except ValueError as exc:
+                error = str(exc)
+            else:
+                return send_file(workbook, as_attachment=True, download_name="考勤成绩表.xlsx")
+
+    return render_template(
+        "attendance_grade_export.html",
+        course_names=course_names,
+        selected_course=selected_course,
+        full_score=full_score_input,
+        leave_percent=leave_percent_input,
+        error=error,
+    ), 400 if error else 200
 
 
-@app.route("/export/attendance-risk")
+@app.route("/export/attendance-risk", methods=["GET", "POST"])
 def attendance_risk_export():
-    return render_template("attendance_risk_export.html")
+    records = attendance_records.copy()
+    class_names = list_courses(records)
+    error = ""
+
+    if request.method == "POST":
+        selected_class = request.form.get("className")
+        if selected_class in class_names:
+            workbook = build_risk_workbook(records, selected_class)
+            return send_file(workbook, as_attachment=True, download_name="考勤警告表.xlsx")
+        error = "请选择已导入的班级。"
+
+    return render_template(
+        "attendance_risk_export.html",
+        class_names=class_names,
+        error=error,
+    ), 400 if error else 200

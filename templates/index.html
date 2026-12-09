@@ -24,7 +24,7 @@
 
     {% if record_count %}
     <section aria-labelledby="attendance-tools">
-        <h1 id="attendance-tools">考勤功能</h1>
+        <h1 id="attendance-tools">导入成功！</h1>
         <p>当前已导入 {{ record_count }} 条考勤记录。</p>
         <h2>查询类功能</h2>
         <form action="{{ url_for('courses') }}" method="get" style="display: inline;">
@@ -47,12 +47,9 @@
             <button type="submit">导出考勤成绩表</button>
         </form>
         <form action="{{ url_for('attendance_risk_export') }}" method="get" style="display: inline;">
-            <button type="submit">导出风险考勤学生</button>
+            <button type="submit">导出考勤警告表</button>
         </form>
         <h2>分析类功能</h2>
-
-
-        <p>查询和统计功能待实现。</p>
     </section>
     {% endif %}
 

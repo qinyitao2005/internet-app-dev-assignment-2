@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>导出考勤成绩表</title>
+</head>
+<body>
+    <h1>导出考勤成绩表</h1>
+
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if course_names %}
+    <form id="grade-export-form" action="{{ url_for('attendance_grade_export') }}" method="post">
+        <p>
+            <label for="course-name">课程</label>
+            <select id="course-name" name="className" required>
+                <option value="" disabled{% if selected_course not in course_names %} selected{% endif %}>请选择课程</option>
+                {% for course_name in course_names %}
+                <option value="{{ course_name }}"{% if course_name == selected_course %} selected{% endif %}>{{ course_name }}</option>
+                {% endfor %}
+            </select>
+        </p>
+        <p>
+            <label for="full-score">考勤满分</label>
+            <input id="full-score" name="fullScore" type="number" min="0" step="any" value="{{ full_score }}" required> 分
+        </p>
+        <p>
+            <label for="leave-percent">请假得分比例</label>
+            <input id="leave-percent" name="leavePercent" type="number" min="0" max="100" step="any"
+                   value="{{ leave_percent }}" aria-describedby="leave-help" required> %
+        </p>
+        <p id="leave-help">范围为 0 到 100。填 50 表示请假一次得正常出勤一次分值的 50%。</p>
+        <p>考勤满分按课程已记录的周次平分。缺勤和未记录的周次得 0 分，总分最后四舍五入到整数。</p>
+        <button id="grade-export-button" type="submit" hidden>导出 Excel</button>
+        <noscript><button type="submit">导出 Excel</button></noscript>
+    </form>
+
+    <script>
+        const form = document.getElementById("grade-export-form");
+        const fullScore = document.getElementById("full-score");
+        const exportButton = document.getElementById("grade-export-button");
+
+        function updateExportButton() {
+            exportButton.hidden = !form.checkValidity() || fullScore.valueAsNumber <= 0;
+        }
+
+        form.addEventListener("input", updateExportButton);
+        form.addEventListener("change", updateExportButton);
+        window.addEventListener("pageshow", updateExportButton);
+        updateExportButton();
+    </script>
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    <a href="{{ url_for('home') }}">返回首页</a>
+</body>
+</html>
