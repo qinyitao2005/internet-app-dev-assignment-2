@@ -50,6 +50,9 @@
             <button type="submit">导出考勤警告表</button>
         </form>
         <h2>分析类功能</h2>
+        <form action="{{ url_for('course_attendance_trend') }}" method="get">
+            <button type="submit">课程考勤趋势</button>
+        </form>
     </section>
     {% endif %}
 

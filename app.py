@@ -9,6 +9,7 @@ from attendance_risk_export import build_risk_workbook
 from attendance_risk_query import PASS_RATES, find_at_risk_students
 from class_roster import list_students
 from course_attendance_query import count_attendance_by_course_and_week, summarize_course_attendance
+from course_attendance_trend import TREND_METRICS, build_attendance_trend
 from course_query import list_courses
 from student_attendance_query import (
     list_attendance_by_course,
@@ -190,6 +191,40 @@ def course_attendance_query():
         mode=mode,
         selected_week=selected_week,
         summary=summary,
+        error=error,
+    )
+
+
+@app.route("/course-attendance-trend")
+def course_attendance_trend():
+    records = attendance_records.copy()
+    course_names = list_courses(records)
+    selected_course = request.args.get("className", "")
+    submitted = "className" in request.args
+    requested_metrics = request.args.getlist("metric") if submitted else ["attendance_rate"]
+    selected_metrics = [metric for metric in TREND_METRICS if metric in requested_metrics]
+    chart = None
+    error = ""
+
+    if submitted:
+        if selected_course not in course_names:
+            error = "请选择已导入的课程。"
+        elif not selected_metrics:
+            error = "请至少勾选一项指标。"
+        else:
+            course_weeks = count_attendance_by_course_and_week(records).get(selected_course, {})
+            if course_weeks:
+                chart = build_attendance_trend(course_weeks, selected_metrics)
+            else:
+                error = "该课程暂无可分析的考勤周次。"
+
+    return render_template(
+        "course_attendance_trend.html",
+        course_names=course_names,
+        selected_course=selected_course,
+        metrics=TREND_METRICS,
+        selected_metrics=selected_metrics,
+        chart=chart,
         error=error,
     )
 

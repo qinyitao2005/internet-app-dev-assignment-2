@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>课程考勤趋势</title>
+    <style>
+        .chart-scroll {
+            max-width: 900px;
+            overflow-x: auto;
+        }
+
+        .chart {
+            display: block;
+            width: 100%;
+            min-width: 540px;
+            font: 13px system-ui, sans-serif;
+        }
+
+        @media (max-width: 600px) {
+            .chart {
+                font-size: 18px;
+            }
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 0;
+            list-style: none;
+        }
+
+        th, td {
+            padding: .25rem .75rem;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <h1>课程考勤趋势</h1>
+    {% if course_names %}
+    <form action="{{ url_for('course_attendance_trend') }}" method="get">
+        <p>
+            <label for="trend-course">课程</label>
+            <select id="trend-course" name="className" required>
+                <option value="" disabled{% if selected_course not in course_names %} selected{% endif %}>请选择课程</option>
+                {% for course_name in course_names %}
+                <option value="{{ course_name }}"{% if course_name == selected_course %} selected{% endif %}>{{ course_name }}</option>
+                {% endfor %}
+            </select>
+        </p>
+        <fieldset>
+            <legend>选择指标（至少一项）</legend>
+            {% for key, metric in metrics.items() %}
+            <label>
+                <input type="checkbox" name="metric" value="{{ key }}"{% if key in selected_metrics %} checked{% endif %}>
+                {{ metric.label }}
+            </label>
+            {% endfor %}
+        </fieldset>
+        <p><button type="submit">生成折线图</button></p>
+    </form>
+    {% else %}
+    <p>请先在首页导入考勤 CSV。</p>
+    {% endif %}
+
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if chart %}
+    {% macro percent(rate) -%}
+        {{ "%.1f%%"|format(rate * 100) if rate is not none else "无有效考勤" }}
+    {%- endmacro %}
+    <section aria-labelledby="chart-heading">
+        <h2 id="chart-heading">{{ selected_course }} · 每周考勤</h2>
+        <ul class="legend" aria-label="图例">
+            {% for key in selected_metrics %}
+            <li>
+                <svg width="25" height="13" aria-hidden="true">
+                    <line x1="0" x2="25" y1="7" y2="7" stroke-width="3"
+                          stroke="{{ metrics[key].color }}" stroke-dasharray="{{ metrics[key].dash }}" />
+                </svg>
+                {{ metrics[key].label }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% if not chart.series|selectattr('segments')|list %}
+        <p>所选指标暂无有效数据。</p>
+        {% endif %}
+        <div class="chart-scroll">
+            <svg class="chart" viewBox="0 0 {{ chart.right + 32 }} {{ chart.bottom + 58 }}"
+                 role="img" aria-label="{{ selected_course }}每周考勤折线图">
+                {% for tick in range(0, 101, 20) %}
+                {% set y = chart.bottom - (chart.bottom - chart.top) * tick / 100 %}
+                <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ y }}" y2="{{ y }}" stroke="#d6dce4" />
+                <text x="{{ chart.left - 10 }}" y="{{ y }}" dy=".35em" text-anchor="end">{{ tick }}%</text>
+                {% endfor %}
+                <line x1="{{ chart.left }}" x2="{{ chart.left }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}" stroke="#667085" />
+                <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ chart.bottom }}" y2="{{ chart.bottom }}" stroke="#667085" />
+                {% for row in chart.rows if row.show_label %}
+                <text x="{{ row.x }}" y="{{ chart.bottom + 22 }}" text-anchor="middle">{{ row.week }}</text>
+                {% endfor %}
+                <text x="{{ (chart.left + chart.right) / 2 }}" y="{{ chart.bottom + 46 }}" text-anchor="middle">周次</text>
+
+                {% for series in chart.series %}
+                {% set metric = metrics[series.key] %}
+                <g data-metric="{{ series.key }}" stroke="{{ metric.color }}" fill="{{ metric.color }}">
+                    {% for segment in series.segments %}
+                    {% if segment|length > 1 %}
+                    <polyline fill="none" stroke-width="2.5" stroke-dasharray="{{ metric.dash }}"
+                              points="{% for point in segment %}{{ point.x }},{{ point.y }}{% if not loop.last %} {% endif %}{% endfor %}" />
+                    {% endif %}
+                    {% for point in segment %}
+                    <circle cx="{{ point.x }}" cy="{{ point.y }}" r="3" data-week="{{ point.week }}">
+                        <title>第 {{ point.week }} 周 · {{ metric.label }} {{ percent(point.rate) }}</title>
+                    </circle>
+                    {% endfor %}
+                    {% endfor %}
+                </g>
+                {% endfor %}
+            </svg>
+        </div>
+        <details>
+            <summary>查看每周数据</summary>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">周次</th>
+                        {% for key in selected_metrics %}
+                        <th scope="col">{{ metrics[key].label }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in chart.rows %}
+                    <tr>
+                        <th scope="row">第 {{ row.week }} 周</th>
+                        {% for key in selected_metrics %}
+                        <td>{{ percent(row.summary[key]) }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </details>
+    </section>
+    {% endif %}
+
+    <p><a href="{{ url_for('home') }}">返回首页</a></p>
+</body>
+</html>
